@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Stamp Generator</title>
+    <!-- QR Code Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        /* 
+           EXACT MATCH WITH PDF DESIGN 
+           Font: Arial/Sans-serif, Clean Lines, No AI Look
+        */
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: #f0f0f0;
+            margin: 0;
+            padding: 20px;
+            color: #000;
+        }
+
+        .container {
+            max-width: 210mm; /* A4 Width */
+            margin: 0 auto;
+            background: #fff;
+            padding: 20px;
+            border: 1px solid #ccc;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            border-bottom: 2px solid #000;
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        /* Form Styles (Input Section) */
+        .form-section {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+        }
+
+        .form-group label {
+            width: 140px;
+            font-weight: bold;
+            font-size: 12px;
+            color: #333;
+        }
+
+        .form-group input, 
+        .form-group select {
+            flex: 1;
+            padding: 6px;
+            border: 1px solid #999;
+            border-radius: 2px;
+            font-size: 13px;
+        }
+
+        /* Result Section (The Stamp View) */
+        .stamp-card {
+            display: none; /* Hidden initially */
+            border: 2px solid #000;
+            padding: 15px;
+            position: relative;
+        }
+
+        .stamp-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #000;
+            padding-bottom: 5px;
+            margin-bottom: 15px;
+        }
+
+        .stamp-title {
+            font-size: 18px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .stamp-id {
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        /* Data Rows */
+        .data-row {
+            display: flex;
+            border-bottom: 1px solid #eee;
+            padding: 4px 0;
+            font-size: 12px;
+        }
+
+        .data-label {
+            width: 140px;
+            font-weight: bold;
+            color: #000;
+        }
+
+        .data-value {
+            flex: 1;
+            color: #000;
+            font-size: 12px;
+        }
+
+        /* Specific Styling for E-FDUT */
+        .efdut-text {
+            font-weight: bold;
+            font-size: 14px;
+            text-transform: uppercase;
+        }
+
+        /* QR Code Section */
+        .qr-section {
+            margin-top: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-top: 1px dashed #ccc;
+            padding-top: 15px;
+        }
+
+        .qr-container {
+            text-align: center;
+        }
+
+        #qrcode {
+            width: 100px;
+            height: 100px;
+            margin: 0 auto;
+        }
+
+        .urdu-note {
+            font-size: 11px;
+            color: #333;
+            direction: rtl;
+            text-align: right;
+            width: 60%;
+            margin-left: 20px;
+            line-height: 1.4;
+        }
+
+        /* Buttons */
+        .btn-group {
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        button {
+            background-color: #000;
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            font-size: 14px;
+            cursor: pointer;
+            margin: 5px;
+        }
+
+        button:hover {
+            background-color: #333;
+        }
+
+        /* Print Styles - Exact PDF Match */
+        @media print {
+            body { 
+                background: white; 
+                padding: 0;
+            }
+            .container { 
+                box-shadow: none; 
+                border: none; 
+                width: 100%; 
+                max-width: 100%; 
+                padding: 0;
+            }
+            .form-section { display: none !important; }
+            .stamp-card { display: block !important; border: 2px solid black; }
+            @page {
+                size: A4;
+                margin: 1cm;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    
+    <!-- INPUT FORM -->
+    <div id="input-form" class="form-section">
+        <div class="header">
+            <h1>New Entry Creation</h1>
+        </div>
+
+        <div class="form-group">
+            <label>ID:</label>
+            <input type="text" id="inp-id" readonly placeholder="Auto-generated">
+        </div>
+
+        <div class="form-group">
+            <label>Type:</label>
+            <input type="text" id="inp-type" value="Low Denomination" readonly>
+        </div>
+
+        <div class="form-group">
+            <label>Amount:</label>
+            <select id="inp-amount" onchange="updateDescription()">
+                <option value="100">Rs 100/Scan for online verification</option>
+                <option value="200">Rs 200/Scan for online verification</option>
+                <option value="300">Rs 300/Scan for online verification</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Description:</label>
+            <input type="text" id="inp-desc" readonly placeholder="Auto-filled based on Amount">
+        </div>
+
+        <div class="form-group">
+            <label>Applicant:</label>
+            <input type="text" id="inp-applicant" placeholder="Name" required>
+        </div>
+
+        <div class="form-group">
+            <label>ID Card No:</label>
+            <input type="text" id="inp-idcard" placeholder="42401-XXXXX-X">
+        </div>
+
+        <div class="form-group">
+            <label>W/O / D/O / S/O:</label>
+            <select id="inp-relation">
+                <option value="W/O">W/O</option>
+                <option value="D/O">D/O</option>
+                <option value="S/O">S/O</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Father/Husband Name:</label>
+            <input type="text" id="inp-father" placeholder="Enter Name">
+        </div>
+
+        <div class="form-group">
+            <label>Agent:</label>
+            <input type="text" id="inp-agent" value="Self" readonly>
+        </div>
+
+        <div class="form-group">
+            <label>Address:</label>
+            <input type="text" id="inp-address" placeholder="Enter Address">
+        </div>
+
+        <div class="form-group">
+            <label>Issue Date:</label>
+            <input type="text" id="inp-date" readonly placeholder="Auto-generated">
+        </div>
+
+        <div class="form-group">
+            <label>Delisted On/Validity:</label>
+            <input type="text" id="inp-validity" readonly placeholder="Auto-generated">
+        </div>
+
+        <div class="form-group">
+            <label>Amount in Words:</label>
+            <input type="text" id="inp-words" readonly placeholder="Auto-generated">
+        </div>
+
+        <div class="form-group">
+            <label>Reason:</label>
+            <input type="text" id="inp-reason" placeholder="e.g., FOR MEPCO">
+        </div>
+
+        <div class="form-group">
+            <label>Vendor Information:</label>
+            <input type="text" id="inp-vendor" value="Ahmad Mukhtar Mirza | PB-MLT-65 | Tehsil Office" readonly>
+        </div>
+
+        <div class="btn-group">
+            <button onclick="generateEntry()">Generate Unique Record & QR</button>
+        </div>
+    </div>
+
+    <!-- RESULT SECTION (The Stamp View) -->
+    <div id="result-section" class="stamp-card">
+        <div class="stamp-header">
+            <span class="stamp-title">E-STAMP</span>
+            <span class="stamp-id" id="res-id">ID: ---</span>
+        </div>
+
+        <div class="data-row">
+            <div class="data-label">Type :</div>
+            <div class="data-value" id="res-type">---</div>
+        </div>
+        <div class="data-row">
+            <div class="data-label">Amount :</div>
+            <div class="data-value" id="res-amount">---</div>
+        </div>
+        <div class="data-row">
+            <div class="data-label">Description :</div>
+            <div class="data-value" id="res-desc">---</div>
+        </div>
+        <div class="data-row">
+            <div class="data-label">Applicant :</div>
+            <div class="data-value" id="res-applicant">---</div>
+        </div>
+        <div class="data-row">
+            <div class="data-label"><span id="lbl-relation">W/O</span> :</div>
+            <div class="data-value" id="res-father">---</div>
+        </div>
+        <div class="data-row">
+            <div class="data-label">Agent :</div>
+            <div class="data-value" id="res-agent">---</div>
+        </div>
+        <div class="data-row">
+            <div class="data-label">Address :</div>
+            <div class="data-value" id="res-address">---</div>
+        </div>
+        <div class="data-row">
+            <div class="data-label">Issue Date :</div>
+            <div class="data-value" id="res-date">---</div>
+        </div>
+        <div class="data-row">
+            <div class="data-label">Delisted On/Validity :</div>
+            <div class="data-value" id="res-validity">---</div>
+        </div>
+        <div class="data-row">
+            <div class="data-label">Amount in Words :</div>
+            <div class="data-value" id="res-words">---</div>
+        </div>
+        <div class="data-row">
+            <div class="data-label">Reason :</div>
+            <div class="data-value" id="res-reason">---</div>
+        </div>
+        <div class="data-row">
+            <div class="data-label">Vendor Information :</div>
+            <div class="data-value" id="res-vendor">---</div>
+        </div>
+
+        <div class="qr-section">
+            <div class="qr-container">
+                <div id="qrcode"></div>
+            </div>
+            <div class="urdu-note">
+                یہ ٹرانزیکشن تاریخ اجرا سے سات دنوں تک ایک لےی قابل استعمال ہے ۔ ای اسٹامپ یک تصدیق بذریہ ویب سائٹ : نوٹ
+            </div>
+        </div>
+    </div>
+
+    <!-- Controls -->
+    <div id="controls" style="margin-top: 20px; text-align: center;" class="form-section">
+        <button onclick="downloadPDF()" style="background-color: #27ae60;">Download PDF</button>
+        <button onclick="resetForm()" style="background-color: #95a5a6; margin-left: 10px;">Create New Entry</button>
+    </div>
+
+</div>
+
+<script>
+    // 1. DATABASE SIMULATION (LocalStorage)
+    function getDB() {
+        const db = localStorage.getItem('estamp_db');
+        return db ? JSON.parse(db) : [];
+    }
+
+    function saveToDB(data) {
+        localStorage.setItem('estamp_db', JSON.stringify(data));
+    }
+
+    // 2. GENERATE UNIQUE ID
+    function generateUniqueId() {
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        let result = 'PB-MLT-';
+        for (let i = 0; i < 12; i++) {
+            result += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return result;
+    }
+
+    // 3. FORMAT DATE/TIME
+    function getCurrentDateTime() {
+        const now = new Date();
+        const dateStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+        const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+        return `${dateStr} ${timeStr}`;
+    }
+
+    // 4. CALCULATE VALIDITY (7 Days)
+    function getValidityDate() {
+        const now = new Date();
+        const validity = new Date(now);
+        validity.setDate(now.getDate() + 7);
+        return validity.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    }
+
+    // 5. CONVERT AMOUNT TO WORDS
+    function numberToWords(num) {
+        if (num === 100) return "One Hundred Rupees Only";
+        if (num === 200) return "Two Hundred Rupees Only";
+        if (num === 300) return "Three Hundred Rupees Only";
+        return "Rupees Only";
+    }
+
+    // 6. UPDATE DESCRIPTION BASED ON AMOUNT
+    function updateDescription() {
+        const amount = document.getElementById('inp-amount').value;
+        const descInput = document.getElementById('inp-desc');
+        
+        if (amount === '300') {
+            descInput.value = "E-FDUT";
+        } else {
+            descInput.value = "AGREEMENT OR MEMORANDUM OF AN AGREEMENT - 5(ccc)";
+        }
+    }
+
+    // 7. GENERATE ENTRY
+    function generateEntry() {
+        const applicant = document.getElementById('inp-applicant').value.trim();
+        const idCard = document.getElementById('inp-idcard').value.trim();
+        
+        if (!applicant || !idCard) {
+            alert("Please enter Applicant Name and ID Card Number.");
+            return;
+        }
+
+        // Generate Auto Fields
+        const id = generateUniqueId();
+        const date = getCurrentDateTime();
+        const validity = getValidityDate();
+        
+        const amountVal = document.getElementById('inp-amount').value;
+        const amountNum = parseInt(amountVal); 
+        
+        const type = "Low Denomination";
+        const agent = "Self";
+        const vendor = "Ahmad Mukhtar Mirza | PB-MLT-65 | Tehsil Office";
+        const words = numberToWords(amountNum);
+        
+        // Get User Inputs
+        const desc = document.getElementById('inp-desc').value;
+        const relation = document.getElementById('inp-relation').value;
+        const father = document.getElementById('inp-father').value.trim();
+        const address = document.getElementById('inp-address').value.trim();
+        const reason = document.getElementById('inp-reason').value.trim();
+
+        // Create Object
+        const entry = {
+            id: id,
+            type: type,
+            amount: amountVal,
+            desc: desc,
+            applicant: applicant,
+            idCard: idCard,
+            relation: relation,
+            father: father,
+            agent: agent,
+            address: address,
+            date: date,
+            validity: validity,
+            words: words,
+            reason: reason,
+            vendor: vendor,
+            timestamp: new Date().toISOString()
+        };
+
+        // Save to DB
+        const db = getDB();
+        db.push(entry);
+        saveToDB(db);
+
+        // Display Result
+        displayResult(entry);
+    }
+
+    // 8. DISPLAY RESULT (UI Update)
+    function displayResult(entry) {
+        // Hide Form, Show Result
+        document.getElementById('input-form').style.display = 'none';
+        document.getElementById('result-section').style.display = 'block';
+        document.getElementById('controls').style.display = 'block';
+
+        // Fill Data
+        document.getElementById('res-id').innerText = "ID: " + entry.id;
+        document.getElementById('res-type').innerText = entry.type;
+        document.getElementById('res-amount').innerText = entry.amount;
+        document.getElementById('res-desc').innerText = entry.desc;
+        
+        // Applicant with ID Card
+        document.getElementById('res-applicant').innerText = entry.applicant + " [" + entry.idCard + "]";
+        
+        // Relation Label Change
+        document.getElementById('lbl-relation').innerText = entry.relation;
+        document.getElementById('res-father').innerText = entry.father;
+        
+        document.getElementById('res-agent').innerText = entry.agent;
+        document.getElementById('res-address').innerText = entry.address;
+        document.getElementById('res-date').innerText = entry.date;
+        document.getElementById('res-validity').innerText = entry.validity;
+        document.getElementById('res-words').innerText = entry.words;
+        document.getElementById('res-reason').innerText = entry.reason;
+        document.getElementById('res-vendor').innerText = entry.vendor;
+
+        // Generate QR Code
+        const qrContainer = document.getElementById("qrcode");
+        qrContainer.innerHTML = ""; // Clear previous
+        
+        // QR Code links to the specific ID page (simulated)
+        const qrUrl = window.location.href.split('?')[0] + "?id=" + entry.id;
+        
+        new QRCode(qrContainer, {
+            text: qrUrl,
+            width: 100,
+            height: 100,
+            colorDark : "#000000",
+            colorLight : "#ffffff",
+            correctLevel : QRCode.CorrectLevel.H
+        });
+    }
+
+    // 9. RESET FORM
+    function resetForm() {
+        document.getElementById('input-form').style.display = 'block';
+        document.getElementById('result-section').style.display = 'none';
+        document.getElementById('controls').style.display = 'none';
+        
+        // Clear inputs
+        document.getElementById('inp-applicant').value = '';
+        document.getElementById('inp-idcard').value = '';
+        document.getElementById('inp-father').value = '';
+        document.getElementById('inp-address').value = '';
+        document.getElementById('inp-reason').value = '';
+        
+        // Reset ID
+        document.getElementById('inp-id').value = generateUniqueId();
+    }
+
+    // Initialize ID on load
+    window.onload = function() {
+        document.getElementById('inp-id').value = generateUniqueId();
+    };
+
+    // 10. DOWNLOAD PDF
+    function downloadPDF() {
+        window.print();
+    }
+</script>
+
+</body>
+</html>
